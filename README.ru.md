@@ -235,10 +235,10 @@ Ommesh делают те, кто пишет код, и те, кто провер
   <tr>
     <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/5909124?v=4&s=128" width="64" height="64" alt="" /><br /><b>cm4ker</b></td>
     <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/333634127?v=4&s=128" width="64" height="64" alt="" /><br /><b>Alksndr55</b></td>
+    <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/265430841?v=4&s=128" width="64" height="64" alt="" /><br /><b>AVA55</b></td>
     <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/149152329?v=4&s=128" width="64" height="64" alt="" /><br /><b>DyGygg</b></td>
     <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/267193182?v=4&s=128" width="64" height="64" alt="" /><br /><b>codex</b></td>
     <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/320853239?v=4&s=128" width="64" height="64" alt="" /><br /><b>Wandering79</b></td>
-    <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/265430841?v=4&s=128" width="64" height="64" alt="" /><br /><b>AVA55</b></td>
   </tr>
   <tr>
     <td align="center" valign="top" width="120"><img src="https://avatars.githubusercontent.com/u/265543021?v=4&s=128" width="64" height="64" alt="" /><br /><b>vadyamba46</b></td>
