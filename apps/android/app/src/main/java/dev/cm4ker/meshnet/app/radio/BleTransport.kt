@@ -23,7 +23,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
-import android.os.SystemClock
 import androidx.core.location.LocationManagerCompat
 import dev.cm4ker.meshnet.app.text.OmmeshI18n
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -328,13 +327,44 @@ object BleScanner {
 }
 
 /**
+ * Tracks whether the BLE link has already been boosted to `CONNECTION_PRIORITY_HIGH` so we
+ * never spam redundant `requestConnectionPriority(HIGH)` calls (and `LL_CONNECTION_UPDATE_IND`
+ * procedures) while active, and avoid waking an idle `BALANCED` link for lone passive RX frames.
+ */
+internal class BlePriorityTracker {
+    var isHigh: Boolean = false
+        private set
+
+    fun onActivity(boostIfIdle: Boolean, forceReassert: Boolean = false): Boolean {
+        if (isHigh && !forceReassert) return false
+        if (!isHigh && !boostIfIdle) return false
+        return true
+    }
+
+    fun markHighApplied() {
+        isHigh = true
+    }
+
+    fun onIdleTimeout(): Boolean {
+        if (!isHigh) return false
+        isHigh = false
+        return true
+    }
+
+    fun reset() {
+        isHigh = false
+    }
+}
+
+/**
  * Direct Android BLE GATT client for MeshCore Nordic UART Service.
  *
  * Includes:
  * - Explicit bonding (`createBond`) before CCCD subscribe and on auth/encryption errors (40s wait).
  * - Service discovery retries and one fresh GATT before any application writes.
  * - Dynamic connection priority boost (`CONNECTION_PRIORITY_HIGH` while active, dropping to
- *   `CONNECTION_PRIORITY_BALANCED` after 15s idle).
+ *   `CONNECTION_PRIORITY_BALANCED` after 30s idle; never re-requested redundantly while already
+ *   high, and passive incoming notifications while idle stay balanced).
  * - Live Bluetooth adapter state observation and typed localized errors.
  */
 @SuppressLint("MissingPermission")
@@ -372,7 +402,7 @@ class BleTransport(
     private var unregisterAdapterReceiver: (() -> Unit)? = null
     private var releaseConnectPermit: (() -> Unit)? = null
 
-    private var lastHighPriorityAtMs = 0L
+    private val priorityTracker = BlePriorityTracker()
 
     private val mtuTimeout = object : Runnable {
         override fun run() {
@@ -426,8 +456,7 @@ class BleTransport(
     private var bondPollRunnable: Runnable? = null
 
     private val easePriorityRunnable = Runnable {
-        lastHighPriorityAtMs = 0L
-        if (!closed) {
+        if (priorityTracker.onIdleTimeout() && !closed) {
             runCatching { gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED) }
         }
     }
@@ -542,14 +571,27 @@ class BleTransport(
         }
     }
 
-    private fun quickenPriority(g: BluetoothGatt?) {
-        main.removeCallbacks(easePriorityRunnable)
-        if (g == null || closed) return
-        main.postDelayed(easePriorityRunnable, PRIORITY_IDLE_MS)
-        val now = SystemClock.elapsedRealtime()
-        if (lastHighPriorityAtMs != 0L && now - lastHighPriorityAtMs < PRIORITY_REASK_MS) return
-        if (runCatching { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }.getOrDefault(false)) {
-            lastHighPriorityAtMs = now
+    private fun quickenPriority(
+        g: BluetoothGatt?,
+        boostIfIdle: Boolean = true,
+        forceReassert: Boolean = false
+    ) {
+        if (g == null || closed) {
+            main.removeCallbacks(easePriorityRunnable)
+            return
+        }
+        val shouldRequestHigh = priorityTracker.onActivity(
+            boostIfIdle = boostIfIdle,
+            forceReassert = forceReassert
+        )
+        if (shouldRequestHigh) {
+            if (runCatching { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }.getOrDefault(false)) {
+                priorityTracker.markHighApplied()
+            }
+        }
+        if (priorityTracker.isHigh) {
+            main.removeCallbacks(easePriorityRunnable)
+            main.postDelayed(easePriorityRunnable, PRIORITY_IDLE_MS)
         }
     }
 
@@ -793,7 +835,7 @@ class BleTransport(
             main.removeCallbacks(rediscoverRunnable)
             main.removeCallbacks(subscribeTimeout)
             main.removeCallbacks(easePriorityRunnable)
-            lastHighPriorityAtMs = 0L
+            priorityTracker.reset()
             hello.reset()
             discoveryStarted = false
             discoverRetries = 0
@@ -824,7 +866,8 @@ class BleTransport(
         ready = true
         releaseConnectPermit?.invoke()
         releaseConnectPermit = null
-        quickenPriority(g)
+        // Re-assert HIGH once after fresh pairing in case the peripheral pushed slow params during bonding.
+        quickenPriority(g, boostIfIdle = true, forceReassert = bondingAttempted)
         onConnectedCb?.invoke()
         // The session and optional relay mux can consume notifications only now.
         while (!closed && ready && g === gatt) {
@@ -839,7 +882,7 @@ class BleTransport(
             if (!hello.holdEarlyFrame(g, frame)) retryOrFailHandshake("NUS TX before CCCD")
             return
         }
-        quickenPriority(g)
+        quickenPriority(g, boostIfIdle = false)
         onFrameCb?.invoke(frame)
     }
 
@@ -1088,7 +1131,7 @@ class BleTransport(
         remakingGatt = false
         main.removeCallbacks(requestLinkMtu)
         discoveryStarted = false
-        lastHighPriorityAtMs = 0L
+        priorityTracker.reset()
         main.removeCallbacks(mtuTimeout)
         main.removeCallbacks(rediscoverRunnable)
         main.removeCallbacks(subscribeTimeout)
@@ -1130,8 +1173,7 @@ class BleTransport(
         const val MAX_DISCOVER_RETRIES = 5
         const val SUBSCRIBE_TIMEOUT_MS = 6_000L
         const val MAX_SUBSCRIBE_RETRIES = 1
-        const val PRIORITY_IDLE_MS = 15_000L
-        const val PRIORITY_REASK_MS = 2_000L
+        const val PRIORITY_IDLE_MS = 30_000L
         private const val MAX_WRITE_RETRIES = 50
         private const val WRITE_RETRY_MS = 20L
         private const val GATT_AUTH_FAIL = 137
