@@ -14,19 +14,20 @@ import { errorText } from "../i18n/errors.js";
  * The radio's Wi-Fi (MeshCore 1.18), through its own console: on or off,
  * the network and its password, and where it is now. The radio takes what
  * is written at its next start, so a change waits for a reboot, which the
- * page offers alongside the Wi-Fi switch.
+ * page offers only while a change is pending.
  */
 export function WifiPage({ online }: { online: boolean }) {
   const { self, wifi } = useSession();
   const active = getActiveSession();
   const [editing, setEditing] = useState(false);
   const [rebootTarget, setRebootTarget] = useState<{ radio: typeof active; key: string } | null>(null);
-  const canReboot = online && !!self?.key;
+  const pending = wifi?.pending === true;
+  const canReboot = pending && online && !!self?.key;
   const showRebootConfirm = canReboot && rebootTarget?.radio === active && rebootTarget?.key === self?.key;
 
   useEffect(() => {
     setRebootTarget(null);
-  }, [active, online, self?.key]);
+  }, [active, online, pending, self?.key]);
 
   // Where the radio is now is read again each time the page opens.
   useEffect(() => {
@@ -36,7 +37,7 @@ export function WifiPage({ online }: { online: boolean }) {
   if (!wifi) return <p className="group-note">{t("radio.wifi.none")}</p>;
   return (
     <>
-      {wifi.pending ? (
+      {pending ? (
         <Group>
           <div className="line wifi-pending">
             <AlertIcon size={16} className="wifi-pending-mark" />
@@ -46,13 +47,15 @@ export function WifiPage({ online }: { online: boolean }) {
       ) : null}
       <Group>
         <SwitchRow label={t("radio.wifi.switch")} checked={wifi.enabled} disabled={!online} onChange={(on) => void act(() => session.setWifiEnabled(on))} />
-        <ActionRow
-          label={t("radio.wifi.reboot")}
-          disabled={!canReboot}
-          onClick={() => {
-            if (online && self && getActiveSession() === active) setRebootTarget({ radio: active, key: self.key });
-          }}
-        />
+        {pending ? (
+          <ActionRow
+            label={t("radio.wifi.reboot")}
+            disabled={!canReboot}
+            onClick={() => {
+              if (canReboot && self && getActiveSession() === active) setRebootTarget({ radio: active, key: self.key });
+            }}
+          />
+        ) : null}
       </Group>
       <Group title={t("radio.wifi.network")}>
         <LinkRow label={t("radio.wifi.network")} value={wifi.ssid ?? t("radio.wifi.notSet")} disabled={!online} onClick={() => setEditing(true)} />
@@ -71,7 +74,7 @@ export function WifiPage({ online }: { online: boolean }) {
           setRebootTarget(null);
           if (!target || target.radio !== getActiveSession()) return;
           const state = target.radio.getState();
-          if (state.status !== "ready" || state.self?.key !== target.key) return;
+          if (state.status !== "ready" || state.self?.key !== target.key || !state.wifi?.pending) return;
           await act(() => target.radio.reboot(), t("radio.wifi.rebooting"));
         }}
       />

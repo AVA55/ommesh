@@ -3545,8 +3545,9 @@ internal fun WifiSubPage(
     val fw = snapshot.deviceInfo?.firmwareVerCode ?: 0
     val wifi = snapshot.wifiState
     val radioKey = snapshot.selfInfo?.publicKey
-    val canReboot = online && controller != null && radioKey != null
-    var confirmReboot by remember(controller, radioKey, online) { mutableStateOf(false) }
+    val pending = wifi?.pending == true
+    val canReboot = pending && online && controller != null && radioKey != null
+    var confirmReboot by remember(controller, radioKey, online, pending) { mutableStateOf(false) }
 
     LaunchedEffect(online, controller) {
         if (online && fw >= 14) {
@@ -3589,8 +3590,8 @@ internal fun WifiSubPage(
         controller?.readWifiPassword()
     }
 
-    // Wi-Fi changes take effect after reboot; the reboot action stays available even without pending changes.
-    if (wifi?.pending == true) {
+    // Show the notice and reboot action only while Wi-Fi changes are pending.
+    if (pending) {
         OmmeshGroup {
             Row(
                 modifier = Modifier
@@ -3620,12 +3621,14 @@ internal fun WifiSubPage(
             disabled = !online || controller == null,
             onCheckedChange = { on -> controller?.setWifiEnabled(on) }
         )
-        OmmeshRowDivider()
-        OmmeshActionRow(
-            label = i18n("radio.wifi.reboot"),
-            disabled = !canReboot,
-            onClick = { confirmReboot = true }
-        )
+        if (pending) {
+            OmmeshRowDivider()
+            OmmeshActionRow(
+                label = i18n("radio.wifi.reboot"),
+                disabled = !canReboot,
+                onClick = { confirmReboot = true }
+            )
+        }
     }
 
     if (confirmReboot && canReboot) {
@@ -3638,7 +3641,9 @@ internal fun WifiSubPage(
             onConfirm = {
                 confirmReboot = false
                 val current = controller?.snapshot?.value
-                if (current != null && current.status == SessionStatus.READY && current.selfInfo?.publicKey == radioKey) {
+                if (current != null && current.status == SessionStatus.READY &&
+                    current.selfInfo?.publicKey == radioKey && current.wifiState?.pending == true
+                ) {
                     onRebootRadio()
                     onShowToast(OmmeshI18n.t("radio.wifi.rebooting"))
                 }
