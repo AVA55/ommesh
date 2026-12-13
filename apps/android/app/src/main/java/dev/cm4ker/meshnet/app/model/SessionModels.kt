@@ -579,7 +579,16 @@ data class NodeMcrsRecord(
     val caps: Long,
     val productVersion: String,
     val atMs: Long
-)
+) {
+    fun toMcrsInfo(): McrsInfo = McrsInfo(
+        version = version,
+        board = board,
+        role = role,
+        counter = counter,
+        caps = caps,
+        productVersion = productVersion
+    )
+}
 
 @Immutable
 data class AccessEntryRecord(
@@ -695,6 +704,19 @@ data class McrsInfo(
         (featureVersion(id) ?: 0) >= minVersion
 
     val supportsPeerData: Boolean get() = hasFeature(McepFeatures.PEER_DATA, 1)
+}
+
+/**
+ * Recognizes firmware version strings from `ommesh-fw` (`ommesh-fw ...`)
+ * and legacy `meshcore-rs` (`...-rs`) builds that speak MCEP/MCRS (`0x70`).
+ * Mirrors `meshcore_protocol::mcrs::is_meshcore_rs_version`.
+ */
+fun isMcepFirmwareVersion(firmwareVersion: String?): Boolean {
+    val trimmed = firmwareVersion?.trim().orEmpty()
+    if (trimmed.isEmpty()) return false
+    if (trimmed.endsWith("-rs")) return true
+    val lower = trimmed.lowercase(java.util.Locale.ROOT)
+    return lower == "ommesh-fw" || lower.startsWith("ommesh-fw ") || lower.startsWith("ommesh-fw-")
 }
 
 data class PeerDataPacket(

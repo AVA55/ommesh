@@ -215,23 +215,30 @@ pub struct PeerDataFrame {
     pub payload: Vec<u8>,
 }
 
+/// Recognizes firmware version strings from `ommesh-fw` (`ommesh-fw ...`)
+/// and legacy `meshcore-rs` (`...-rs`) builds that speak the MCEP/MCRS
+/// extension protocol (`0x70`).
 pub fn is_meshcore_rs_version(firmware_version: Option<&str>) -> bool {
     firmware_version
-        .map(|s| s.trim().ends_with("-rs"))
+        .map(|s| {
+            let trimmed = s.trim();
+            if trimmed.ends_with("-rs") {
+                return true;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            lower == "ommesh-fw"
+                || lower.starts_with("ommesh-fw ")
+                || lower.starts_with("ommesh-fw-")
+        })
         .unwrap_or(false)
 }
 
-/// DEVICE_QUERY stores the product version in a fixed 20-byte field. Long
-/// ommesh-fw local build names can fill it before the complete "-rs" marker.
-/// This only permits a read-only INFO probe; the returned capabilities still
-/// control which extension commands the client may use.
+/// Returns whether a `DEVICE_QUERY` firmware version string warrants a
+/// read-only MCEP/MCRS `SUB_INFO` (`0x70 0x00`) probe. Upstream C++ MeshCore
+/// firmware is never probed; the returned capabilities/features still control
+/// which extension commands the client may use.
 pub fn should_probe_mcrs_info(firmware_version: &str) -> bool {
     is_meshcore_rs_version(Some(firmware_version))
-        || (firmware_version.len() == 20
-            && firmware_version.strip_prefix("ommesh-fw ").is_some_and(|version| {
-                version.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-                    && version.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.+".contains(&b))
-            }))
 }
 
 pub fn has_mcrs_version(info: Option<&McrsInfo>, min_version: u8) -> bool {

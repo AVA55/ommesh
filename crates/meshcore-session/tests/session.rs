@@ -5571,3 +5571,114 @@ fn sync_time_zone_does_not_claim_success_on_rejection_or_wrong_readback() {
     assert!(sent_frames(&mismatch).is_empty());
     assert!(!mismatch.iter().any(|e| matches!(e, SessionEffect::Log { line } if line.contains("time zone set"))));
 }
+
+#[test]
+fn ommesh_fw_without_rs_suffix_probes_mcep_v4_and_enables_peer_data() {
+    use meshcore_protocol::codes::{
+        CMD_MCRS, MCRS_SUB_INFO, MCRS_SUB_SEND_PEER_DATA, MCRS_SUB_SYNC_PEER_DATA, RESP_MCRS,
+    };
+    use meshcore_protocol::mcrs::{BOARD_HELTEC_V4, CAP_PEER_DATA, FEAT_PEER_DATA, ROLE_COMPANION};
+
+    let mut session = MeshSession::new("Ommesh");
+    let now = 1_750_000_000_000i64;
+    let eff = session.connect(now);
+    ack_writes(&mut session, &eff, now);
+    let mut si = ByteWriter::new();
+    si.u8(RESP_SELF_INFO)
+        .u8(ADV_TYPE_CHAT)
+        .i8(20)
+        .i8(22)
+        .bytes(&[0x11; 32])
+        .i32(55_000_000)
+        .i32(73_000_000)
+        .u8(0)
+        .u8(0)
+        .u8(0)
+        .u8(0)
+        .u32(868_731)
+        .u32(62_500)
+        .u8(7)
+        .u8(7)
+        .string("Me");
+    let eff = session.on_frame(&si.into_bytes(), now + 10);
+    ack_writes(&mut session, &eff, now + 10);
+
+    // ommesh-fw D324+ dropped the legacy `-rs` suffix and reports "ommesh-fw D328" (14 bytes).
+    let mut dev = ByteWriter::new();
+    dev.u8(RESP_DEVICE_INFO)
+        .u8(14)
+        .u8(100)
+        .u8(2)
+        .u32(0)
+        .fixed_string("2026-12-12", 12)
+        .fixed_string("Heltec V4", 40)
+        .fixed_string("ommesh-fw D328", 20);
+    let eff = session.on_frame(&dev.into_bytes(), now + 20);
+    ack_writes(&mut session, &eff, now + 20);
+
+    let eff = session.on_frame(&[RESP_OK], now + 25);
+    ack_writes(&mut session, &eff, now + 25);
+    let eff = session.on_frame(&[RESP_CONTACTS_START, 0, 0, 0, 0], now + 30);
+    ack_writes(&mut session, &eff, now + 30);
+    let eff = session.on_frame(&[RESP_END_OF_CONTACTS, 0, 0, 0, 0], now + 35);
+    ack_writes(&mut session, &eff, now + 35);
+    let eff = session.on_frame(&[RESP_BATT_AND_STORAGE, 0x00, 0x0F, 1, 0, 0, 0, 10, 0, 0, 0], now + 40);
+    ack_writes(&mut session, &eff, now + 40);
+    let eff = session.on_frame(&[RESP_DEFAULT_FLOOD_SCOPE, 0, 0], now + 45);
+    // The next command in flight must be CMD_MCRS(SUB_INFO).
+    assert!(
+        sent_frames(&eff).iter().any(|(_, f)| f == &[CMD_MCRS, MCRS_SUB_INFO]),
+        "ommesh-fw without -rs suffix must probe CMD_MCRS(SUB_INFO)"
+    );
+    ack_writes(&mut session, &eff, now + 45);
+
+    // Reply with MCEP v4 SUB_INFO containing FEAT_PEER_DATA = 1.
+    let ver = b"ommesh-fw D328";
+    let mut info = ByteWriter::new();
+    info.u8(RESP_MCRS)
+        .u8(MCRS_SUB_INFO)
+        .u8(4)
+        .u8(BOARD_HELTEC_V4)
+        .u8(ROLE_COMPANION)
+        .u32(328)
+        .u8(ver.len() as u8)
+        .bytes(ver)
+        .u8(1)
+        .u8(FEAT_PEER_DATA)
+        .u8(1);
+    let eff = session.on_frame(&info.into_bytes(), now + 50);
+    ack_writes(&mut session, &eff, now + 50);
+
+    let snap = session.snapshot();
+    let mcrs = snap.mcrs.as_ref().expect("mcrs info populated");
+    assert_eq!(mcrs.version, 4);
+    assert_eq!(mcrs.product_version, "ommesh-fw D328");
+    assert!(mcrs.has_feature(FEAT_PEER_DATA, 1));
+    assert_eq!(mcrs.caps & CAP_PEER_DATA, CAP_PEER_DATA);
+
+    for idx in 0..2u8 {
+        let mut ch = ByteWriter::new();
+        ch.u8(RESP_CHANNEL_INFO).u8(idx).fixed_string("Public", 32).bytes(&[idx + 1; 16]);
+        let eff = session.on_frame(&ch.into_bytes(), now + 55 + idx as i64);
+        ack_writes(&mut session, &eff, now + 55 + idx as i64);
+    }
+    let eff = session.on_frame(&[RESP_NO_MORE_MESSAGES], now + 60);
+    assert!(
+        sent_frames(&eff).iter().any(|(_, f)| f == &[CMD_MCRS, MCRS_SUB_SYNC_PEER_DATA]),
+        "MCEP v4 PeerData feature triggers initial SUB_SYNC_PEER_DATA drain"
+    );
+    ack_writes(&mut session, &eff, now + 60);
+    let eff = session.on_frame(&[RESP_MCRS, MCRS_SUB_SYNC_PEER_DATA], now + 65);
+    ack_writes(&mut session, &eff, now + 65);
+    let eff = session.on_frame(&[RESP_OK], now + 66);
+    ack_writes(&mut session, &eff, now + 66);
+    assert_eq!(session.status(), SessionStatus::Ready);
+
+    let (_pkt_id, eff) = session
+        .send_peer_data("aaaaaaaaaaaa", 0x0100, &[1, 2, 3, 4], 0, now + 100)
+        .expect("send_peer_data works on ommesh-fw");
+    let frames = sent_frames(&eff);
+    assert_eq!(frames.len(), 1);
+    assert_eq!(frames[0].1[0], CMD_MCRS);
+    assert_eq!(frames[0].1[1], MCRS_SUB_SEND_PEER_DATA);
+}

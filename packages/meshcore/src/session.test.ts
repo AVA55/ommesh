@@ -4472,6 +4472,39 @@ test("meshcore-rs companion reports MCRS version, build and capabilities at conn
   await session.disconnect();
 });
 
+test("ommesh-fw companion without -rs suffix probes MCEP v4 and enables peerData", async () => {
+  const radio = new ScriptedRadio();
+  radio.protocol = 14;
+  radio.firmwareVersionOverride = "ommesh-fw D328";
+  const verBytes = new TextEncoder().encode("ommesh-fw D328");
+  radio.mcrsInfoPayload = new ByteWriter()
+    .u8(McrsSub.Info)
+    .u8(4)
+    .u8(McrsBoard.HeltecV4)
+    .u8(McrsRole.Companion)
+    .u32(328)
+    .u8(verBytes.length)
+    .bytes(verBytes)
+    .u8(2)
+    .u8(McepFeatureId.Screen)
+    .u8(1)
+    .u8(McepFeatureId.PeerData)
+    .u8(1)
+    .toBytes();
+  const session = new MeshSession({ now: () => 1_700_000_000_000 });
+  await session.connect(radio);
+  const mcrs = session.getState().mcrs;
+  assert.ok(mcrs, "ommesh-fw companion without -rs suffix must still probe MCEP SUB_INFO");
+  assert.equal(mcrs.version, 4);
+  assert.equal(mcrs.productVersion, "ommesh-fw D328");
+  assert.ok((mcrs.caps & McrsCap.PeerData) !== 0, "MCEP v4 PeerData feature synthesizes CAP_PEER_DATA");
+  assert.ok(
+    radio.sent.some((f) => f[0] === Cmd.Mcrs && f[1] === McrsSub.SyncPeerData),
+    "connect drains queued peerData packets on ommesh-fw",
+  );
+  await session.disconnect();
+});
+
 test("older meshcore-rs build without Cmd.Mcrs still connects with mcrs null", async () => {
   const radio = new ScriptedRadio();
   radio.protocol = 14;

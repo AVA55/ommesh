@@ -135,11 +135,20 @@ test("rejects truncated, empty or wrong-subcommand MCRS info payloads", () => {
   assert.equal(readMcrsInfo(valid.subarray(0, valid.length - 1)), null);
 });
 
-test("detects meshcore-rs firmware version strings", () => {
+test("detects ommesh-fw and legacy meshcore-rs firmware version strings", () => {
+  assert.equal(isMeshCoreRsVersion("ommesh-fw"), true);
+  assert.equal(isMeshCoreRsVersion("ommesh-fw 1"), true);
+  assert.equal(isMeshCoreRsVersion("ommesh-fw D325"), true);
+  assert.equal(isMeshCoreRsVersion("ommesh-fw D328"), true);
+  assert.equal(isMeshCoreRsVersion("ommesh-fw-D328"), true);
+  assert.equal(isMeshCoreRsVersion("Ommesh-FW D328"), true);
+  assert.equal(isMeshCoreRsVersion("ommesh-fw D320-rs"), true);
   assert.equal(isMeshCoreRsVersion("v1.18.0-rs"), true);
   assert.equal(isMeshCoreRsVersion("v1.18.0-rs "), true);
   assert.equal(isMeshCoreRsVersion("v1.18.0"), false);
   assert.equal(isMeshCoreRsVersion("v1.17.1"), false);
+  assert.equal(isMeshCoreRsVersion("MeshCore v1.19"), false);
+  assert.equal(isMeshCoreRsVersion("ommesh-fwfoo"), false);
   assert.equal(isMeshCoreRsVersion(null), false);
   assert.equal(isMeshCoreRsVersion(undefined), false);
 });

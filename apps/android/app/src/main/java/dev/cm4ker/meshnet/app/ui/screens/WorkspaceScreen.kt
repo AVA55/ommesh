@@ -94,6 +94,7 @@ import dev.cm4ker.meshnet.app.model.PeerDataSendOptions
 import dev.cm4ker.meshnet.app.model.PeerDataSendOutcome
 import dev.cm4ker.meshnet.app.model.SessionSnapshot
 import dev.cm4ker.meshnet.app.model.SessionStatus
+import dev.cm4ker.meshnet.app.model.isMcepFirmwareVersion
 import dev.cm4ker.meshnet.app.routing.RoutingEngine
 import dev.cm4ker.meshnet.app.session.AppSettingsStore
 import dev.cm4ker.meshnet.app.session.DraftsStore
@@ -904,7 +905,8 @@ fun WorkspaceScreen(
                         contact = pageContact,
                         entries = snapshot.consoles[lowerKey].orEmpty(),
                         online = snapshot.status == SessionStatus.READY,
-                        isRs = snapshot.nodeMcrs[lowerKey] != null,
+                        isRs = snapshot.nodeMcrs[lowerKey] != null || isMcepFirmwareVersion(snapshot.ownerInfo[lowerKey]?.firmware),
+                        mcrs = snapshot.nodeMcrs[lowerKey]?.toMcrsInfo(),
                         hasBottomBar = hasBottomBar,
                         onSendCommand = { cmd -> onSendCli(pageContact.publicKey, cmd) },
                         onClearHistory = { onClearConsole(pageContact.publicKey) },

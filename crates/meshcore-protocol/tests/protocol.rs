@@ -273,13 +273,32 @@ fn packet_and_peer_helpers() {
 fn device_query_mcrs_probe_recognizes_only_expected_firmware_hints() {
     use meshcore_protocol::mcrs::should_probe_mcrs_info;
     for version in [
-        "v1.17.1-rs", "ommesh-fw D320-rs", "ommesh-fw D320LBTW-r", "ommesh-fw D320LBTWXY",
+        "v1.17.1-rs",
+        "v1.18.0-rs ",
+        "ommesh-fw",
+        "ommesh-fw 1",
+        "ommesh-fw D325",
+        "ommesh-fw D328",
+        "ommesh-fw-D328",
+        "Ommesh-FW D328",
+        "ommesh-fw D320-rs",
+        "ommesh-fw D320LBTW-r",
+        "ommesh-fw D320LBTWXY",
     ] {
+        assert!(is_meshcore_rs_version(Some(version)), "{version}");
         assert!(should_probe_mcrs_info(version), "{version}");
     }
     for version in [
-        "", "MeshCore v1.19", "MeshCore D320LBTW-r", "ommesh-fw D320-r", "ommesh-fw D320 LBTW",
+        "",
+        "v1.17.1",
+        "v1.18.0",
+        "v1.18.0-81dbae5",
+        "MeshCore v1.19",
+        "MeshCore D320LBTW-r",
+        "ommesh-fwfoo",
+        "custom ommesh-fw D325",
     ] {
+        assert!(!is_meshcore_rs_version(Some(version)), "{version}");
         assert!(!should_probe_mcrs_info(version), "{version}");
     }
 }

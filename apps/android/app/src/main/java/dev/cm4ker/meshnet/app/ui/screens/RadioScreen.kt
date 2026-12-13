@@ -57,6 +57,7 @@ import dev.cm4ker.meshnet.app.model.ResyncProgress
 import dev.cm4ker.meshnet.app.model.McepFeatures
 import dev.cm4ker.meshnet.app.model.SessionSnapshot
 import dev.cm4ker.meshnet.app.model.SessionStatus
+import dev.cm4ker.meshnet.app.model.isMcepFirmwareVersion
 import dev.cm4ker.meshnet.app.radio.BleRelayServer
 import dev.cm4ker.meshnet.app.session.AppSettingsStore
 import dev.cm4ker.meshnet.app.session.LogEntry
@@ -313,7 +314,7 @@ fun RadioScreen(
             selfName = snapshot.selfInfo?.name.orEmpty(),
             entries = if (selfKey.isNotEmpty()) snapshot.consoles[selfKey].orEmpty() else emptyList(),
             online = snapshot.status == SessionStatus.READY,
-            isRs = snapshot.mcrs != null || fwVer.contains("-rs", ignoreCase = true) || fwVer.contains("-rust", ignoreCase = true),
+            isRs = snapshot.mcrs != null || isMcepFirmwareVersion(fwVer) || fwVer.contains("-rust", ignoreCase = true),
             mcrs = snapshot.mcrs,
             onSendCommand = onRunOwnCli,
             onClearHistory = { if (selfKey.isNotEmpty()) onClearConsole(selfKey) },
