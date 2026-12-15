@@ -224,14 +224,16 @@ function tilesOf(
     if (channel === SELF_CHANNEL && r.type === "voltage" && how.cell !== "none") {
       const type = how.cell ?? "liion";
       const percent = batteryPercent(Math.round(r.volts * 1000), type);
-      tiles.push({
-        id,
-        label: t("radio.readings.battery"),
-        value: how.cell ? String(percent) : t("radio.readings.about", { value: percent }),
-        unit: t("node.unit.percent"),
-        sub: how.cell ? `${voltsText(r.volts)} · ${batteryTypeLabel(how.cell)}` : voltsText(r.volts),
-      });
-      return;
+      if (percent !== null) {
+        tiles.push({
+          id,
+          label: t("radio.readings.battery"),
+          value: how.cell ? String(percent) : t("radio.readings.about", { value: percent }),
+          unit: t("node.unit.percent"),
+          sub: how.cell ? `${voltsText(r.volts)} · ${batteryTypeLabel(how.cell)}` : voltsText(r.volts),
+        });
+        return;
+      }
     }
     if (channel === SELF_CHANNEL && r.type === "temperature") {
       tiles.push({ id, label: t("radio.readings.board"), ...temperatureParts(r.celsius, how.units), sub: t("radio.readings.boardHint") });

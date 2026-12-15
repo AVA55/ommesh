@@ -30,7 +30,8 @@ export function RadioTag() {
   if (key === undefined && !multi) return null;
 
   const shown = name || activeSlot?.name || t("connect.rail.theRadio");
-  const charge = online && mv !== null && cell !== "none" ? { percent: batteryPercent(mv, cell), low: lowCharge(mv, cell) } : null;
+  const percent = online && mv !== null && cell !== "none" ? batteryPercent(mv, cell) : null;
+  const charge = percent !== null && mv !== null ? { percent, low: lowCharge(mv, cell) } : null;
   const label = !online ? t("connect.tag.offline", { name: shown }) : charge ? t(charge.low ? "connect.tag.lowCharge" : "connect.tag.charge", { name: shown, percent: charge.percent }) : shown;
 
   const clearHold = () => {

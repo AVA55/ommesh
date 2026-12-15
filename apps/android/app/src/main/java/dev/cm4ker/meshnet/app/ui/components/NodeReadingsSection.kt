@@ -937,8 +937,10 @@ private fun buildBatteryTile(
         )
     } else null
 
-    if (chosen == "none") {
-        val sub = listOfNotNull(NodeReadingsMath.batteryTypeLabel("none"), weekText).joinToString(" · ")
+    val type = chosen ?: "liion"
+    val pct = DomainHelpers.batteryPercent(type, mv)
+    if (pct == null) {
+        val sub = listOfNotNull(NodeReadingsMath.batteryTypeLabel(type), weekText).joinToString(" · ")
         return ReadingTileUi(
             id = "battery",
             label = OmmeshI18n.t("radio.readings.voltage"),
@@ -950,8 +952,6 @@ private fun buildBatteryTile(
         )
     }
 
-    val type = chosen ?: "liion"
-    val pct = DomainHelpers.batteryPercent(type, mv) ?: 0
     val kind = when {
         chosen != null -> NodeReadingsMath.batteryTypeLabel(chosen)
         own -> NodeReadingsMath.batteryTypeLabel("liion")
@@ -1704,7 +1704,7 @@ private fun NodeBatterySheet(
                     val valueStr = if (opt.id == "none") {
                         null
                     } else {
-                        "${DomainHelpers.batteryPercent(opt.id, mv) ?: 0} %"
+                        DomainHelpers.batteryPercent(opt.id, mv)?.let { "$it %" }
                     }
                     OmmeshChoiceRow(
                         label = opt.label,

@@ -67,6 +67,11 @@ test("LTO 1S reads cell voltage in millivolts", () => {
   assert.equal(batteryPercent(1800, "lto1s"), 0);
   assert.equal(batteryPercent(2390, "lto1s"), 50);
   assert.equal(batteryPercent(2700, "lto1s"), 100);
+  for (const mv of [3300, 5000]) {
+    assert.equal(batteryPercent(mv, "lto1s"), null);
+    assert.equal(lowCharge(mv, "lto1s"), false);
+  }
+  assert.equal(lowCharge(1800, "lto1s"), true);
   assert.equal(lowCharge(2220, "lto1s"), true);
 });
 

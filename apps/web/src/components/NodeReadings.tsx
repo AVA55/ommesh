@@ -110,19 +110,19 @@ function batteryTile(mv: number, history: BatterySample[], chosen: ReturnType<ty
           : `${numberText(lowest / 1000, 2)}–${volts(highest)}`;
   const line = { values: history.map((s) => s.mv / 1000), times: history.map((s) => s.at), unit: t("node.unit.volt"), digits: 2 };
   const weekText = week ? t("node.readings.week", { range: week }) : null;
-  if (chosen === "none") {
+  const percent = chosen === "none" ? null : batteryPercent(mv, chosen ?? "liion");
+  if (percent === null) {
     return {
       id: "battery",
       label: t("radio.readings.voltage"),
       value: numberText(mv / 1000, 2),
       unit: t("node.unit.volt"),
-      sub: [batteryTypeLabel("none"), weekText].filter(Boolean).join(" · "),
+      sub: [batteryTypeLabel(chosen ?? "liion"), weekText].filter(Boolean).join(" · "),
       line,
       onClick,
     };
   }
   const type = chosen ?? "liion";
-  const percent = batteryPercent(mv, type);
   const kind = chosen ? batteryTypeLabel(chosen) : own ? batteryTypeLabel("liion") : t("node.readings.typeUnknown");
   return {
     id: "battery",
@@ -152,19 +152,22 @@ function BatterySheet({ open, onClose, nodeKey, lineKey, name, mv, latest, count
         <InfoRow label={t("node.readings.typeNow")} hint={mean !== now ? t("node.readings.typeMean", { volts: mean }) : undefined}>
           {now}
         </InfoRow>
-        {BATTERY_TYPES.map((b) => (
-          <ChoiceRow
-            key={b.value}
-            label={batteryTypeLabel(b.value)}
-            hint={t(b.hint)}
-            value={b.value === "none" ? undefined : `${batteryPercent(mv, b.value)} ${t("node.unit.percent")}`}
-            checked={chosen === b.value}
-            onSelect={() => {
-              setBatteryType(nodeKey, b.value);
-              onClose();
-            }}
-          />
-        ))}
+        {BATTERY_TYPES.map((b) => {
+          const percent = b.value === "none" ? null : batteryPercent(mv, b.value);
+          return (
+            <ChoiceRow
+              key={b.value}
+              label={batteryTypeLabel(b.value)}
+              hint={t(b.hint)}
+              value={percent === null ? undefined : `${percent} ${t("node.unit.percent")}`}
+              checked={chosen === b.value}
+              onSelect={() => {
+                setBatteryType(nodeKey, b.value);
+                onClose();
+              }}
+            />
+          );
+        })}
       </Group>
       {count > 1 ? (
         <ClearLineGroup

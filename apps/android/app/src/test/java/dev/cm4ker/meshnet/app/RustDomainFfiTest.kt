@@ -45,6 +45,8 @@ class RustDomainFfiTest {
         assertNull(DomainHelpers.batteryPercent("none", 3900))
         assertEquals(50, DomainHelpers.batteryPercent("linear", 3600))
         assertEquals(50, DomainHelpers.batteryPercent("lto1s", 2390))
+        assertEquals(null, DomainHelpers.batteryPercent("lto1s", 3300))
+        assertEquals(null, DomainHelpers.batteryPercent("lto1s", 5000))
         assertEquals(50, DomainHelpers.batteryPercent("lto2s", 4780))
         val lifepo4Mid = DomainHelpers.batteryPercent("lifepo4", 3260)
         assertNotNull(lifepo4Mid)

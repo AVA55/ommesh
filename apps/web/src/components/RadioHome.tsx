@@ -67,6 +67,7 @@ export function RadioHome({ selected, consoleOpen = false }: { selected: RadioPa
   const cell = useBatteryType(self?.key);
   const saved = useBackupSaved(self?.key);
   const mv = ownBatteryMv(state);
+  const percent = mv !== null && cell !== "none" ? batteryPercent(mv, cell) : null;
   const low = mv !== null && lowCharge(mv, cell);
   const own = state.telemetry["self"];
   const units = useUnits();
@@ -189,14 +190,14 @@ export function RadioHome({ selected, consoleOpen = false }: { selected: RadioPa
                 <button type="button" className="radio-battery" disabled={!self} title={t("radio.titles.readings")} onClick={() => openRadioPage("readings")}>
                   {mv === null ? (
                     <b>—</b>
-                  ) : cell === "none" ? (
-                    // A radio with no battery has only its volts to show.
+                  ) : percent === null ? (
+                    // No usable charge estimate; keep the measured voltage visible.
                     <b>{battery(mv)}</b>
                   ) : (
                     <>
                       <b className={low ? "low" : undefined} title={low ? t("node.readings.lowCharge") : undefined}>
                         {low ? <AlertIcon size={13} role="img" aria-hidden={false} aria-label={t("node.readings.lowCharge")} /> : null}
-                        {batteryPercent(mv, cell)}%
+                        {percent}%
                       </b>
                       <small>{battery(mv)}</small>
                 </>
@@ -219,7 +220,7 @@ export function RadioHome({ selected, consoleOpen = false }: { selected: RadioPa
           {row("name", <PersonIcon size={17} />, self?.name)}
           {row("frequency", <RadioIcon size={17} />, self ? t("radio.home.presetPower", { preset: presetName(self), tx: self.txPower }) : undefined)}
           {hasMcepFeature(state.mcrs, McepFeatureId.Alerts, 1) ? row("companionAlerts", <BellIcon size={17} />) : null}
-          {row("readings", <GaugeIcon size={17} />, [mv === null ? null : cell === "none" ? battery(mv) : `${batteryPercent(mv, cell)}%`, own ? readingsSummary(own.readings, units) : null].filter(Boolean).join(" · ") || undefined)}
+          {row("readings", <GaugeIcon size={17} />, [mv === null ? null : percent === null ? battery(mv) : `${percent}%`, own ? readingsSummary(own.readings, units) : null].filter(Boolean).join(" · ") || undefined)}
           {row("contacts", <UsersIcon size={17} />, contactsValue)}
           {row("privacy", <ShieldIcon size={17} />, self ? (placeOpen(self, gps) ? t("radio.privacy.placeShown") : t("radio.privacy.placeHidden")) : undefined)}
           {row("advanced", <SlidersIcon size={17} />)}

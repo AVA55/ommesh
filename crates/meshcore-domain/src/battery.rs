@@ -51,7 +51,7 @@ impl BatteryChemistry {
     }
 
     /// Computes battery percentage from resting voltage in millivolts using the exact
-    /// lookup tables from `apps/web/src/lib/format.ts`. Returns `None` for `BatteryChemistry::None`.
+    /// lookup tables from `apps/web/src/lib/format.ts`. Returns `None` when charge cannot be estimated.
     pub fn percent(self, mv: u16) -> Option<u8> {
         const LIION: [u16; 11] = [4190, 4050, 3990, 3890, 3800, 3720, 3650, 3580, 3530, 3420, 3100];
         const LIFEPO4: [u16; 11] = [3400, 3350, 3320, 3290, 3270, 3260, 3250, 3230, 3200, 3120, 3000];
@@ -68,7 +68,13 @@ impl BatteryChemistry {
             Self::Lifepo4 => &LIFEPO4,
             Self::Naion => &NAION,
             // Use the existing titanate curve at the equivalent two-cell voltage.
-            Self::Lto1s => return Self::Lto2s.percent(mv.saturating_mul(2)),
+            Self::Lto1s => {
+                // A 3.3/5 V boosted rail is not a single LTO cell reading.
+                if mv == 0 || mv >= 3000 {
+                    return None;
+                }
+                return Self::Lto2s.percent(mv * 2);
+            }
             Self::Lto2s => &LTO2S,
         };
 
@@ -102,7 +108,9 @@ mod tests {
         assert_eq!(cell.percent(2300), Some(23));
         assert_eq!(cell.percent(2390), Some(50));
         assert_eq!(cell.percent(2700), Some(100));
-        assert_eq!(cell.percent(u16::MAX), Some(100));
+        for mv in [0, 3000, 3300, 5000, u16::MAX] {
+            assert_eq!(cell.percent(mv), None);
+        }
         assert_eq!(BatteryChemistry::from_code("lto"), BatteryChemistry::Lto2s);
         assert_eq!(BatteryChemistry::Lto2s.percent(4780), Some(50));
     }

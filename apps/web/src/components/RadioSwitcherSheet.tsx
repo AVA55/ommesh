@@ -27,7 +27,8 @@ function SlotRow({ slot }: { slot: RadioSlotSummary }) {
   const cell = useBatteryType(slot.radioKey ?? undefined);
   const online = slot.status === "ready";
   const dotClass = online ? "ok" : slot.reconnecting ? "reconnecting" : "off";
-  const pct = online && slot.batteryMv !== null && cell !== "none" ? `${batteryPercent(slot.batteryMv, cell)}%` : null;
+  const percent = online && slot.batteryMv !== null && cell !== "none" ? batteryPercent(slot.batteryMv, cell) : null;
+  const pct = percent === null ? null : `${percent}%`;
   const freq = slot.freqMhz ? t("common.megahertz", { value: slot.freqMhz.toFixed(1) }) : null;
   const metaParts = [transportLabel(slot), freq, pct].filter(Boolean);
   const statusLine = online

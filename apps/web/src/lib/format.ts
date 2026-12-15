@@ -169,8 +169,8 @@ export type Chemistry = "liion" | "linear" | "lifepo4" | "naion" | "lto1s" | "lt
 export type BatteryType = Chemistry | "none";
 
 /** A cell's charge from its voltage — backed by Rust `meshcore-domain::battery` via WASM. */
-export function batteryPercent(mv: number, type: Chemistry = "liion"): number {
-  return wasm.batteryPercent(Math.max(0, Math.min(65535, Math.round(mv))), type) ?? 0;
+export function batteryPercent(mv: number, type: Chemistry = "liion"): number | null {
+  return wasm.batteryPercent(Math.max(0, Math.min(65535, Math.round(mv))), type) ?? null;
 }
 
 /** How far back a battery's readings count toward its charge; a cell's voltage hardly moves in that time. */
@@ -212,7 +212,9 @@ export const LOW_CHARGE_PERCENT = 20;
  * voltage made for Li-ion calls every LiFePO4 flat. No reading is not low, nor is a node with no battery.
  */
 export function lowCharge(mv: number, type: BatteryType = "liion"): boolean {
-  return mv > 0 && type !== "none" && batteryPercent(mv, type) <= LOW_CHARGE_PERCENT;
+  if (mv <= 0 || type === "none") return false;
+  const percent = batteryPercent(mv, type);
+  return percent !== null && percent <= LOW_CHARGE_PERCENT;
 }
 
 /**

@@ -951,14 +951,15 @@ internal fun OwnReadingsSubPage(
             }
             val sparkVals = battHistory.takeIf { it.size >= 2 }?.map { it.mv / 1000.0 }
             val sparkTimes = battHistory.takeIf { it.size >= 2 }?.map { it.atMs }
-            if (batteryType == "none") {
+            val pct = DomainHelpers.batteryPercent(batteryType, steadyMv)
+            if (pct == null) {
                 list.add(
                     OwnTileUi(
                         id = "readings.battery",
                         label = OmmeshI18n.t("radio.readings.voltage", lang = lang),
                         value = formatNumberRu(steadyMv / 1000.0, 2),
                         unit = OmmeshI18n.t("node.unit.volt", lang = lang),
-                        sub = listOfNotNull(NodeReadingsMath.batteryTypeLabel("none", lang), weekText).joinToString(" · "),
+                        sub = listOfNotNull(NodeReadingsMath.batteryTypeLabel(batteryType, lang), weekText).joinToString(" · "),
                         low = false,
                         wide = false,
                         sparkValues = sparkVals,
@@ -971,7 +972,6 @@ internal fun OwnReadingsSubPage(
                     )
                 )
             } else {
-                val pct = DomainHelpers.batteryPercent(batteryType, steadyMv) ?: 0
                 val low = NodeReadingsMath.lowCharge(steadyMv, batteryType)
                 val kind = NodeReadingsMath.batteryTypeLabel(chosenBattery ?: batteryType, lang)
                 list.add(
