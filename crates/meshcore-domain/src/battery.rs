@@ -10,6 +10,7 @@ pub enum BatteryChemistry {
     Linear,
     Lifepo4,
     Naion,
+    Lto1s,
     Lto2s,
     None,
 }
@@ -20,6 +21,7 @@ impl BatteryChemistry {
         Self::Linear,
         Self::Lifepo4,
         Self::Naion,
+        Self::Lto1s,
         Self::Lto2s,
         Self::None,
     ];
@@ -29,6 +31,7 @@ impl BatteryChemistry {
             "linear" => Self::Linear,
             "lifepo4" => Self::Lifepo4,
             "naion" => Self::Naion,
+            "lto1s" => Self::Lto1s,
             "lto2s" | "lto" => Self::Lto2s,
             "none" => Self::None,
             _ => Self::Liion,
@@ -41,6 +44,7 @@ impl BatteryChemistry {
             Self::Linear => "linear",
             Self::Lifepo4 => "lifepo4",
             Self::Naion => "naion",
+            Self::Lto1s => "lto1s",
             Self::Lto2s => "lto2s",
             Self::None => "none",
         }
@@ -63,6 +67,8 @@ impl BatteryChemistry {
             Self::Liion => &LIION,
             Self::Lifepo4 => &LIFEPO4,
             Self::Naion => &NAION,
+            // Use the existing titanate curve at the equivalent two-cell voltage.
+            Self::Lto1s => return Self::Lto2s.percent(mv.saturating_mul(2)),
             Self::Lto2s => &LTO2S,
         };
 
@@ -87,6 +93,19 @@ impl BatteryChemistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lto_1s_uses_cell_voltage_and_keeps_legacy_lto_2s() {
+        let cell = BatteryChemistry::from_code(" LTO1S ");
+        assert_eq!(cell.code(), "lto1s");
+        assert_eq!(cell.percent(1800), Some(0));
+        assert_eq!(cell.percent(2300), Some(23));
+        assert_eq!(cell.percent(2390), Some(50));
+        assert_eq!(cell.percent(2700), Some(100));
+        assert_eq!(cell.percent(u16::MAX), Some(100));
+        assert_eq!(BatteryChemistry::from_code("lto"), BatteryChemistry::Lto2s);
+        assert_eq!(BatteryChemistry::Lto2s.percent(4780), Some(50));
+    }
 
     #[test]
     fn battery_curves_match_web_tables() {

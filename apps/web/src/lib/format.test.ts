@@ -63,6 +63,13 @@ test("a cell is low at 20% of its own curve and below", () => {
   assert.equal(lowCharge(0), false);
 });
 
+test("LTO 1S reads cell voltage in millivolts", () => {
+  assert.equal(batteryPercent(1800, "lto1s"), 0);
+  assert.equal(batteryPercent(2390, "lto1s"), 50);
+  assert.equal(batteryPercent(2700, "lto1s"), 100);
+  assert.equal(lowCharge(2220, "lto1s"), true);
+});
+
 test("a sodium cell and two titanate cells in series read off their own curves", () => {
   assert.equal(batteryPercent(4000, "naion"), 100);
   assert.equal(batteryPercent(3220, "naion"), 50);

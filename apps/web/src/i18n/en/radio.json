@@ -192,6 +192,7 @@
   "battery.linearHint": "3.0–4.2 V · charge on a straight line",
   "battery.lifepo4Hint": "2.5–3.65 V · solar builds",
   "battery.naionHint": "1.8–4.0 V · sodium cells",
+  "battery.lto1sHint": "One titanate cell · measure the cell before the DC-DC boost converter, not its output",
   "battery.lto2sHint": "3.6–5.6 V · two titanate cells in series",
   "battery.none": "No battery",
   "battery.noneHint": "Runs off mains or a panel · volts only, no charge",

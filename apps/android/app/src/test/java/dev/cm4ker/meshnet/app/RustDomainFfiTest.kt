@@ -44,6 +44,8 @@ class RustDomainFfiTest {
         assertEquals(0, DomainHelpers.batteryPercent("liion", 3050))
         assertNull(DomainHelpers.batteryPercent("none", 3900))
         assertEquals(50, DomainHelpers.batteryPercent("linear", 3600))
+        assertEquals(50, DomainHelpers.batteryPercent("lto1s", 2390))
+        assertEquals(50, DomainHelpers.batteryPercent("lto2s", 4780))
         val lifepo4Mid = DomainHelpers.batteryPercent("lifepo4", 3260)
         assertNotNull(lifepo4Mid)
         assertTrue("LiFePO4 3.26V should be near middle of flat shelf, was $lifepo4Mid", lifepo4Mid in 40..60)
